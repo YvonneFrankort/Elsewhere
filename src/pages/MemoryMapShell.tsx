@@ -54,6 +54,8 @@ import { getVisits } from "../map/memory/data/memoryService";
 
 import { MAPBOX_TOKEN } from "../lib/mapbox";
 
+import { loadHistoricalWeather } from "../map/info/data/loaders/openmeteo";
+
 interface MemoryPhotoView {
   photo: MemoryPhoto;
   imageUrl: string | null;
@@ -80,9 +82,9 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [selectedPopupMemory, setSelectedPopupMemory] =
-  useState<Memory | null>(null);
+    useState<Memory | null>(null);
 
-// Temporary map/timeline selection. Not saved to the database.
+  // Temporary map/timeline selection. Not saved to the database.
   const [selectedMemoryId, setSelectedMemoryId] = useState<string | null>(null);
   const [selectedVisitId, setSelectedVisitId] = useState<string | null>(null);
 
@@ -271,66 +273,66 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
 
   useBaseMapEvents(mapRef);
 
-const handleSelectMemory = useCallback(
-  (memory: Memory | null) => {
-    if (!memory) {
-      setSelectedMemoryId(null);
-      setSelectedVisitId(null);
-      setSelectedPopupMemory(null);
-      return;
-    }
+  const handleSelectMemory = useCallback(
+    (memory: Memory | null) => {
+      if (!memory) {
+        setSelectedMemoryId(null);
+        setSelectedVisitId(null);
+        setSelectedPopupMemory(null);
+        return;
+      }
 
-    setSelectedMemoryId(memory.id);
-    setSelectedVisitId(memory.visitId);
-
-    flyTo(
-      [
-        memory.location.coordinates.longitude,
-        memory.location.coordinates.latitude,
-      ],
-      14
-    );
-
-    setSelectedPopupMemory(memory);
-  },
-  [flyTo]
-);
-
-const handleSelectVisit = useCallback(
-  (visitId: string | null) => {
-    if (!visitId || selectedVisitId === visitId) {
-      setSelectedVisitId(null);
-      setSelectedMemoryId(null);
-      setSelectedPopupMemory(null);
-      return;
-    }
-
-    const visitMemories = memories
-      .filter((memory) => memory.visitId === visitId)
-      .sort(
-        (a, b) =>
-          new Date(b.capturedAt).getTime() -
-          new Date(a.capturedAt).getTime()
-      );
-
-    setSelectedVisitId(visitId);
-    setSelectedMemoryId(null);
-    setSelectedPopupMemory(null);
-
-    if (visitMemories.length > 0) {
-      const latestMemory = visitMemories[0];
+      setSelectedMemoryId(memory.id);
+      setSelectedVisitId(memory.visitId);
 
       flyTo(
         [
-          latestMemory.location.coordinates.longitude,
-          latestMemory.location.coordinates.latitude,
+          memory.location.coordinates.longitude,
+          memory.location.coordinates.latitude,
         ],
-        10
+        14
       );
-    }
-  },
-  [memories, selectedVisitId, flyTo]
-);
+
+      setSelectedPopupMemory(memory);
+    },
+    [flyTo]
+  );
+
+  const handleSelectVisit = useCallback(
+    (visitId: string | null) => {
+      if (!visitId || selectedVisitId === visitId) {
+        setSelectedVisitId(null);
+        setSelectedMemoryId(null);
+        setSelectedPopupMemory(null);
+        return;
+      }
+
+      const visitMemories = memories
+        .filter((memory) => memory.visitId === visitId)
+        .sort(
+          (a, b) =>
+            new Date(b.capturedAt).getTime() -
+            new Date(a.capturedAt).getTime()
+        );
+
+      setSelectedVisitId(visitId);
+      setSelectedMemoryId(null);
+      setSelectedPopupMemory(null);
+
+      if (visitMemories.length > 0) {
+        const latestMemory = visitMemories[0];
+
+        flyTo(
+          [
+            latestMemory.location.coordinates.longitude,
+            latestMemory.location.coordinates.latitude,
+          ],
+          10
+        );
+      }
+    },
+    [memories, selectedVisitId, flyTo]
+  );
 
   const handleEditPopupMemory = useCallback(() => {
     if (!selectedPopupMemory) return;
@@ -376,25 +378,25 @@ const handleSelectVisit = useCallback(
   }, [newVisitTitle, refreshVisits]);
 
   const handleCreateVisitFromEditor = useCallback(
-  async (title: string): Promise<string> => {
-    const trimmedTitle = title.trim();
+    async (title: string): Promise<string> => {
+      const trimmedTitle = title.trim();
 
-    if (!trimmedTitle) {
-      throw new Error("Please enter a visit name.");
-    }
+      if (!trimmedTitle) {
+        throw new Error("Please enter a visit name.");
+      }
 
-    try {
-      const createdVisit = await createVisit({ title: trimmedTitle });
-      await refreshVisits();
-      return createdVisit.id;
-    } catch (error) {
-      console.error("Could not create visit from memory editor", error);
-      setEditorError("Could not create the visit.");
-      throw error;
-    }
-  },
-  [refreshVisits]
-);
+      try {
+        const createdVisit = await createVisit({ title: trimmedTitle });
+        await refreshVisits();
+        return createdVisit.id;
+      } catch (error) {
+        console.error("Could not create visit from memory editor", error);
+        setEditorError("Could not create the visit.");
+        throw error;
+      }
+    },
+    [refreshVisits]
+  );
 
   const handleRenameVisit = useCallback(async () => {
     if (!editingVisitId || !editingVisitTitle.trim()) return;
@@ -559,76 +561,76 @@ const handleSelectVisit = useCallback(
   }, [selectedPopupMemory?.id, detailRefresh]);
 
   // Create one map marker for each memory.
-useEffect(() => {
-  const map = mapRef.current;
+  useEffect(() => {
+    const map = mapRef.current;
 
-  memoryMarkersRef.current.forEach((marker) => marker.remove());
-  memoryMarkersRef.current = [];
-
-  if (!map || !mapReady) return;
-
-  filteredMemories.forEach((memory) => {
-    const markerElement = document.createElement("button");
-
-    markerElement.type = "button";
-    markerElement.className = "memory-map-marker";
-    markerElement.dataset.memoryId = memory.id;
-    markerElement.dataset.visitId = memory.visitId ?? "";
-    markerElement.title = memory.title;
-    markerElement.setAttribute("aria-label", `Open memory: ${memory.title}`);
-
-    const markerVisual = document.createElement("span");
-    markerVisual.className = "memory-map-marker-visual";
-
-    markerElement.appendChild(markerVisual);
-
-    markerElement.addEventListener("click", (event) => {
-      event.stopPropagation();
-      handleSelectMemory(memory);
-
-      map.flyTo({
-        center: [
-          memory.location.coordinates.longitude,
-          memory.location.coordinates.latitude,
-        ],
-        zoom: 14,
-        duration: 900,
-      });
-
-      setSelectedPopupMemory(memory);
-    });
-
-    const marker = new mapboxgl.Marker({
-      element: markerElement,
-      anchor: "center",
-    })
-      .setLngLat([
-        memory.location.coordinates.longitude,
-        memory.location.coordinates.latitude,
-      ])
-      .addTo(map);
-
-    memoryMarkersRef.current.push(marker);
-  });
-
-  return () => {
     memoryMarkersRef.current.forEach((marker) => marker.remove());
     memoryMarkersRef.current = [];
-  };
-}, [filteredMemories, mapReady, handleSelectMemory]);
+
+    if (!map || !mapReady) return;
+
+    filteredMemories.forEach((memory) => {
+      const markerElement = document.createElement("button");
+
+      markerElement.type = "button";
+      markerElement.className = "memory-map-marker";
+      markerElement.dataset.memoryId = memory.id;
+      markerElement.dataset.visitId = memory.visitId ?? "";
+      markerElement.title = memory.title;
+      markerElement.setAttribute("aria-label", `Open memory: ${memory.title}`);
+
+      const markerVisual = document.createElement("span");
+      markerVisual.className = "memory-map-marker-visual";
+
+      markerElement.appendChild(markerVisual);
+
+      markerElement.addEventListener("click", (event) => {
+        event.stopPropagation();
+        handleSelectMemory(memory);
+
+        map.flyTo({
+          center: [
+            memory.location.coordinates.longitude,
+            memory.location.coordinates.latitude,
+          ],
+          zoom: 14,
+          duration: 900,
+        });
+
+        setSelectedPopupMemory(memory);
+      });
+
+      const marker = new mapboxgl.Marker({
+        element: markerElement,
+        anchor: "center",
+      })
+        .setLngLat([
+          memory.location.coordinates.longitude,
+          memory.location.coordinates.latitude,
+        ])
+        .addTo(map);
+
+      memoryMarkersRef.current.push(marker);
+    });
+
+    return () => {
+      memoryMarkersRef.current.forEach((marker) => marker.remove());
+      memoryMarkersRef.current = [];
+    };
+  }, [filteredMemories, mapReady, handleSelectMemory]);
   // Highlight the selected memory or all memories in the selected visit.
-useEffect(() => {
-  memoryMarkersRef.current.forEach((marker) => {
-    const element = marker.getElement();
+  useEffect(() => {
+    memoryMarkersRef.current.forEach((marker) => {
+      const element = marker.getElement();
 
-    const isHighlighted = selectedVisitId
-      ? element.dataset.visitId === selectedVisitId
-      : element.dataset.memoryId === selectedMemoryId;
+      const isHighlighted = selectedVisitId
+        ? element.dataset.visitId === selectedVisitId
+        : element.dataset.memoryId === selectedMemoryId;
 
-    element.classList.toggle("is-highlighted", isHighlighted);
-    element.style.zIndex = isHighlighted ? "2" : "1";
-  });
-}, [selectedVisitId, selectedMemoryId, filteredMemories, mapReady]);
+      element.classList.toggle("is-highlighted", isHighlighted);
+      element.style.zIndex = isHighlighted ? "2" : "1";
+    });
+  }, [selectedVisitId, selectedMemoryId, filteredMemories, mapReady]);
 
 
   useEffect(() => {
@@ -772,20 +774,20 @@ useEffect(() => {
   }, []);
 
   // CONFIRM THE LOCATION SHOWN AT THE MAP CENTRE
-/* const handleConfirmLocationSelection = useCallback(() => {
-  const map = mapRef.current;
-
-  if (!map) return;
-
-  const center = map.getCenter();
-
-  setPendingLocation({
-    longitude: center.lng,
-    latitude: center.lat,
-  });
-
-  setIsChoosingLocation(false);
-}, []); */
+  /* const handleConfirmLocationSelection = useCallback(() => {
+    const map = mapRef.current;
+  
+    if (!map) return;
+  
+    const center = map.getCenter();
+  
+    setPendingLocation({
+      longitude: center.lng,
+      latitude: center.lat,
+    });
+  
+    setIsChoosingLocation(false);
+  }, []); */
 
   // CANCEL LOCATION SELECTION
   const handleCancelLocationSelection = useCallback(() => {
@@ -795,77 +797,58 @@ useEffect(() => {
   }, []);
 
   // CREATE A MEMORY ONLY AFTER THE LOCATION HAS BEEN CONFIRMED.
-  const handleCreateMemory = useCallback(
-    async (title: string) => {
-      const map = mapRef.current;
+const handleCreateMemory = useCallback(
+  async (title: string) => {
+    const map = mapRef.current;
 
-      if (!map) {
-        setEditorError("The map is not ready.");
-        return;
-      }
+    if (!map) {
+      setEditorError("The map is not ready.");
+      return;
+    }
 
-      if (!title.trim()) {
-        setEditorError("Please enter a memory title.");
-        return;
-      }
+    if (!title.trim()) {
+      setEditorError("Please enter a memory title.");
+      return;
+    }
 
-      const center = map.getCenter();
-
-      setEditorSaving(true);
-      setEditorError(null);
-
-      try {
-        const memory = await createMemory({
-          title: title.trim(),
-location: {
-  coordinates: {
-    longitude: center.lng,
-    latitude: center.lat,
-  },
-  label: null,
-},
-          capturedAt: new Date().toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        });
-
-        setIsChoosingLocation(false);
-        setNewMemoryTitle("");
-        setPendingLocation(null);
-
-        await refreshMemories();
-        setSelectedMemory(memory);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Could not create memory.";
-
-        setEditorError(message);
-        throw error;
-      } finally {
-        setEditorSaving(false);
-      }
-    },
-    [refreshMemories]
-  );
-
-  // UPDATE THE SELECTED MEMORY.
-const handleSaveMemory = useCallback(
-  async (changes: UpdateMemoryInput) => {
-    if (!selectedMemory) return;
+    const center = map.getCenter();
+    const capturedAt = new Date().toISOString();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     setEditorSaving(true);
     setEditorError(null);
 
     try {
-      const updated = await updateMemory(selectedMemory.id, changes);
+      const weather = await loadHistoricalWeather({
+        latitude: center.lat,
+        longitude: center.lng,
+        capturedAt,
+        timeZone,
+      });
 
-      setSelectedMemory(updated);
-      await Promise.all([
-        refreshMemories(),
-        refreshVisits(),
-      ]);
+      const memory = await createMemory({
+        title: title.trim(),
+        location: {
+          coordinates: {
+            longitude: center.lng,
+            latitude: center.lat,
+          },
+          label: null,
+        },
+        capturedAt,
+        timeZone,
+        weather,
+      });
+
+      setIsChoosingLocation(false);
+      setNewMemoryTitle("");
+      setPendingLocation(null);
+
+      await refreshMemories();
+      setSelectedMemory(memory);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not save memory.";
+        error instanceof Error ? error.message : "Could not create memory.";
 
       setEditorError(message);
       throw error;
@@ -873,8 +856,37 @@ const handleSaveMemory = useCallback(
       setEditorSaving(false);
     }
   },
-  [selectedMemory, refreshMemories, refreshVisits]
+  [refreshMemories]
 );
+
+  // UPDATE THE SELECTED MEMORY.
+  const handleSaveMemory = useCallback(
+    async (changes: UpdateMemoryInput) => {
+      if (!selectedMemory) return;
+
+      setEditorSaving(true);
+      setEditorError(null);
+
+      try {
+        const updated = await updateMemory(selectedMemory.id, changes);
+
+        setSelectedMemory(updated);
+        await Promise.all([
+          refreshMemories(),
+          refreshVisits(),
+        ]);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Could not save memory.";
+
+        setEditorError(message);
+        throw error;
+      } finally {
+        setEditorSaving(false);
+      }
+    },
+    [selectedMemory, refreshMemories, refreshVisits]
+  );
 
   // ADD A NOTE WITHOUT REPLACING PREVIOUS NOTES.
   const handleAddNote = useCallback(
@@ -1094,7 +1106,7 @@ const handleSaveMemory = useCallback(
       {isChoosingLocation && (
         <>
           {/* Fixed pin: the map moves underneath it. */}
-<div className="memory-location-crosshair" />
+          <div className="memory-location-crosshair" />
 
           {/* Title and actions stay on the map. */}
           <div
@@ -1209,20 +1221,20 @@ const handleSaveMemory = useCallback(
       )}
 
       {selectedPopupMemory && !isChoosingLocation && (
-<MemoryPopup
-  memory={selectedPopupMemory}
-  visit={
-    visits.find(
-      (item) => item.id === selectedPopupMemory.visitId
-    ) ?? null
-  }
-  notes={popupNotes}
-  photos={popupPhotos}
-  loading={popupLoading}
-  error={popupError}
-  onEdit={handleEditPopupMemory}
-  onClose={() => setSelectedPopupMemory(null)}
-/>
+        <MemoryPopup
+          memory={selectedPopupMemory}
+          visit={
+            visits.find(
+              (item) => item.id === selectedPopupMemory.visitId
+            ) ?? null
+          }
+          notes={popupNotes}
+          photos={popupPhotos}
+          loading={popupLoading}
+          error={popupError}
+          onEdit={handleEditPopupMemory}
+          onClose={() => setSelectedPopupMemory(null)}
+        />
       )}
 
       <button className="map-fab locate-me-btn" onClick={handleLocateMe}>

@@ -32,15 +32,15 @@ export default function MemoryPopup({
     (a, b) => a.photo.sortOrder - b.photo.sortOrder
   );
 
- const selectedCover = sortedPhotos.find(
-  ({ photo }) => photo.id === memory.coverPhotoId
-);
+  const selectedCover = sortedPhotos.find(
+    ({ photo }) => photo.id === memory.coverPhotoId
+  );
 
-const mainPhoto = selectedCover ?? sortedPhotos[0];
+  const mainPhoto = selectedCover ?? sortedPhotos[0];
 
-const additionalPhotos = sortedPhotos.filter(
-  ({ photo }) => photo.id !== mainPhoto?.photo.id
-);
+  const additionalPhotos = sortedPhotos.filter(
+    ({ photo }) => photo.id !== mainPhoto?.photo.id
+  );
 
   const capturedDate = new Date(memory.capturedAt);
   const validDate = !Number.isNaN(capturedDate.getTime());
@@ -77,10 +77,16 @@ const additionalPhotos = sortedPhotos.filter(
 
         {validDate && (
           <p className="memory-popup-date">
-            {capturedDate.toLocaleDateString()} ·{" "}
-            {capturedDate.toLocaleTimeString([], {
+            {capturedDate.toLocaleDateString(undefined, {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+            {" · "}
+            {capturedDate.toLocaleTimeString(undefined, {
               hour: "2-digit",
               minute: "2-digit",
+              hour12: false,
             })}
           </p>
         )}
@@ -88,12 +94,18 @@ const additionalPhotos = sortedPhotos.filter(
         {/* Weather */}
         {memory.weather && (
           <div className="memory-popup-weather">
-            {memory.weather.description && (
-              <span>{memory.weather.description}</span>
+            {memory.weather.icon && (
+              <span className="memory-popup-weather-icon">
+                {memory.weather.icon}
+              </span>
             )}
 
             {memory.weather.temperatureC != null && (
-              <span> · {memory.weather.temperatureC}°C</span>
+              <span>{memory.weather.temperatureC}°C</span>
+            )}
+
+            {memory.weather.description && (
+              <span>{memory.weather.description}</span>
             )}
           </div>
         )}
@@ -125,7 +137,7 @@ const additionalPhotos = sortedPhotos.filter(
         {/* Additional photos */}
         {additionalPhotos.length > 0 && (
           <section className="memory-popup-photos">
-            <h4>Additional Photos</h4>
+            <h4>More Photos</h4>
 
             <div className="memory-popup-photo-grid">
               {additionalPhotos.map(({ photo, imageUrl }) => (

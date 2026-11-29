@@ -29,6 +29,7 @@ export interface HistoricalWeather {
   feelsLikeC?: number | null;
   conditionCode?: string | null;
   description?: string | null;
+  icon?: string | null;
   precipitationMm?: number | null;
   windSpeedKmh?: number | null;
   humidityPercent?: number | null;
