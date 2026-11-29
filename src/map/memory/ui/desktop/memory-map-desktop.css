@@ -22,7 +22,7 @@
 
 /* Memory Map — Desktop sidebar */
 
-.map-ui-section > .memory-desktop-sidebar {
+.map-ui-section>.memory-desktop-sidebar {
   position: fixed;
   display: block;
   top: 82px;
@@ -32,6 +32,8 @@
   width: 320px;
   box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100vh - 102px);
   background: #ffffff;
   color: #222222;
   border-radius: 12px;
@@ -298,7 +300,7 @@
 }
 
 .memory-list-button.active {
-  background: rgba(139,92,246,.12);
+  background: rgba(139, 92, 246, .12);
   border-color: #8b5cf6;
 }
 
@@ -313,5 +315,39 @@
 }
 
 .memory-list-button:hover {
-  background: rgba(139,92,246,.08);
+  background: rgba(139, 92, 246, .08);
+}
+
+.memory-visit-select-button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.memory-visit-select-button:hover {
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.memory-visit-select-button.active {
+  background: rgba(139, 92, 246, 0.2);
+  color: #7c3aed;
+}
+
+.memory-desktop-save-actions {
+  display: flex;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.memory-desktop-save-actions button {
+  width: 100%;
 }

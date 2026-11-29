@@ -6,6 +6,7 @@ import type {
   Memory,
   MemoryNote,
   MemoryPhoto,
+  Visit,
 } from "../data/types";
 
 import type {
@@ -19,15 +20,28 @@ interface MemoryPhotoView {
 
 interface MemoryEditorProps {
   memories: Memory[];
+  visits: Visit[];
   selectedMemory: Memory | null;
   notes: MemoryNote[];
   photos: MemoryPhotoView[];
   editorLoading: boolean;
   editorSaving: boolean;
   editorError: string | null;
+  handleCreateVisit: () => Promise<void>;
+  handleRenameVisit: () => Promise<void>;
+  handleDeleteVisit: (visitId: string) => Promise<void>;
+  newVisitTitle: string;
+  setNewVisitTitle: (value: string) => void;
+  editingVisitId: string | null;
+  setEditingVisitId: (value: string | null) => void;
+  editingVisitTitle: string;
+  setEditingVisitTitle: (value: string) => void;
   onSelectMemory: (memory: Memory | null) => void;
+  onSelectVisit: (visitId: string) => void;
+  selectedVisitId: string | null;
   onCreateMemory: (title: string) => Promise<void>;
   onSaveMemory: (changes: UpdateMemoryInput) => Promise<void>;
+  onCreateVisitFromEditor: (title: string) => Promise<string>;
   onAddNote: (content: string) => Promise<void>;
   onUpdateNote: (noteId: string, content: string) => Promise<void>;
   onAddPhotos: (files: File[]) => Promise<void>;
@@ -82,6 +96,7 @@ function MemoryMapMobile({
   setStyle,
   onBack,
   memories,
+  visits,
   selectedMemory,
   notes,
   photos,
@@ -89,8 +104,11 @@ function MemoryMapMobile({
   editorSaving,
   editorError,
   onSelectMemory,
+  onSelectVisit,
+  selectedVisitId: activeSelectedVisitId,
   onCreateMemory,
   onSaveMemory,
+  onCreateVisitFromEditor,
   onAddNote,
   onUpdateNote,
   onAddPhotos,
@@ -107,16 +125,29 @@ function MemoryMapMobile({
   selectedArchiveMonth,
   setSelectedArchiveYear,
   setSelectedArchiveMonth,
+  handleCreateVisit,
+  handleRenameVisit,
+  handleDeleteVisit,
+  newVisitTitle,
+  setNewVisitTitle,
+  editingVisitId,
+  setEditingVisitId,
+  editingVisitTitle,
+  setEditingVisitTitle,
 }: MemoryMapMobileProps) {
   const [open, setOpen] = useState(false);
   const [newMemoryTitle, setNewMemoryTitle] = useState("");
   const [memoryTitle, setMemoryTitle] = useState("");
   const [capturedAt, setCapturedAt] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
+  const [selectedVisitId, setSelectedVisitId] = useState("");
+  const [visitSearch, setVisitSearch] = useState("");
+  const [showVisitSuggestions, setShowVisitSuggestions] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteContent, setEditingNoteContent] = useState("");
   const [photoCaptions, setPhotoCaptions] = useState<Record<string, string>>({});
+  const [selectedCoverPhotoId, setSelectedCoverPhotoId] = useState<string | null>(null);
 
   const styles = [
     { label: "Streets", value: "mapbox://styles/mapbox/streets-v12" },
@@ -128,11 +159,20 @@ function MemoryMapMobile({
   ];
 
   useEffect(() => {
-    if (!selectedMemory) return;
+    const memory = selectedMemory;
+    if (!memory) return;
 
-    setMemoryTitle(selectedMemory.title);
-    setCapturedAt(toDateTimeLocal(selectedMemory.capturedAt));
-    setLocationLabel(selectedMemory.location.label ?? "");
+    setMemoryTitle(memory.title);
+    setCapturedAt(toDateTimeLocal(memory.capturedAt));
+    setLocationLabel(memory.location.label ?? "");
+    setSelectedVisitId(memory.visitId ?? "");
+
+    const currentVisit = visits.find(
+      (visit) => visit.id === memory.visitId
+    );
+
+    setVisitSearch(currentVisit?.title ?? "");
+    setShowVisitSuggestions(false);
     setNewNote("");
     setEditingNoteId(null);
 
@@ -140,6 +180,18 @@ function MemoryMapMobile({
       Object.fromEntries(
         photos.map(({ photo }) => [photo.id, photo.caption ?? ""])
       )
+    );
+
+    const sortedPhotos = [...photos].sort(
+      (a, b) => a.photo.sortOrder - b.photo.sortOrder
+    );
+
+    const existingCover = sortedPhotos.find(
+      ({ photo }) => photo.id === memory.coverPhotoId
+    );
+
+    setSelectedCoverPhotoId(
+      existingCover?.photo.id ?? sortedPhotos[0]?.photo.id ?? null
     );
   }, [selectedMemory?.id, photos]);
 
@@ -167,6 +219,8 @@ function MemoryMapMobile({
           ...selectedMemory.location,
           label: locationLabel.trim() || null,
         },
+        visitId: selectedVisitId || null,
+        coverPhotoId: selectedCoverPhotoId,
       });
     } catch {
       // The shell displays the error.
@@ -209,6 +263,7 @@ function MemoryMapMobile({
       // The shell displays the error.
     }
   }
+
 
   return (
     <div className="mobile-layer">
@@ -335,6 +390,99 @@ function MemoryMapMobile({
               </div>
 
               <div className="menu-section">
+                <h4>Visits</h4>
+
+                <div className="memory-mobile-visit-create">
+                  <input
+                    type="text"
+                    value={newVisitTitle}
+                    onChange={(event) => setNewVisitTitle(event.target.value)}
+                    placeholder="New visit name"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateVisit()}
+                    disabled={editorSaving || !newVisitTitle.trim()}
+                  >
+                    Add visit
+                  </button>
+                </div>
+
+                <div className="memory-mobile-visit-list">
+                  {visits.map((visit) => (
+                    <div key={visit.id} className="memory-mobile-visit-item">
+                      {editingVisitId === visit.id ? (
+                        <>
+                          <input
+                            type="text"
+                            value={editingVisitTitle}
+                            onChange={(event) =>
+                              setEditingVisitTitle(event.target.value)
+                            }
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => void handleRenameVisit()}
+                            disabled={editorSaving || !editingVisitTitle.trim()}
+                          >
+                            Save
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingVisitId(null);
+                              setEditingVisitTitle("");
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={`memory-mobile-visit-select-button ${activeSelectedVisitId === visit.id ? "active" : ""
+                              }`}
+                            aria-pressed={activeSelectedVisitId === visit.id}
+                            onClick={() => {
+                              onSelectVisit(visit.id);
+                              setOpen(false);
+                            }}
+                          >
+                            {visit.title}
+                          </button>
+
+                          <div className="memory-mobile-visit-actions">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingVisitId(visit.id);
+                                setEditingVisitTitle(visit.title);
+                              }}
+                            >
+                              Rename
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteVisit(visit.id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+
+                  {visits.length === 0 && <p>No visits yet.</p>}
+                </div>
+              </div>
+
+              <div className="menu-section">
                 <h4>Timeline</h4>
 
                 <div className="memory-mobile-timeline-filters">
@@ -378,9 +526,9 @@ function MemoryMapMobile({
                       <button
                         type="button"
                         className={`memory-mobile-archive-year-button ${selectedArchiveYear === year &&
-                            selectedArchiveMonth === null
-                            ? "active"
-                            : ""
+                          selectedArchiveMonth === null
+                          ? "active"
+                          : ""
                           }`}
                         onClick={() => {
                           setTimelineFilter("all");
@@ -507,18 +655,88 @@ function MemoryMapMobile({
                 />
               </label>
 
+              <div className="memory-mobile-visit-search">
+                <label htmlFor="mobile-memory-visit-search">Visit</label>
+
+                <input
+                  id="mobile-memory-visit-search"
+                  type="text"
+                  value={visitSearch}
+                  placeholder="Search visits..."
+                  disabled={editorSaving}
+                  onFocus={() => setShowVisitSuggestions(true)}
+                  onChange={(event) => {
+                    setVisitSearch(event.target.value);
+                    setSelectedVisitId("");
+                    setShowVisitSuggestions(true);
+                  }}
+                />
+
+                {showVisitSuggestions && (
+                  <div className="memory-visit-suggestions">
+                    {visits
+                      .filter((visit) =>
+                        visit.title.toLowerCase().includes(visitSearch.toLowerCase())
+                      )
+                      .slice(0, 8)
+                      .map((visit) => (
+                        <button
+                          key={visit.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVisitId(visit.id);
+                            setVisitSearch(visit.title);
+                            setShowVisitSuggestions(false);
+                          }}
+                        >
+                          {visit.title}
+                        </button>
+                      ))}
+
+                    {visits.filter((visit) =>
+                      visit.title.toLowerCase().includes(visitSearch.toLowerCase())
+                    ).length === 0 && <p>No matching visits</p>}
+                    {visitSearch.trim() &&
+                      !visits.some(
+                        (visit) =>
+                          visit.title.toLowerCase() === visitSearch.trim().toLowerCase()
+                      ) && (
+                        <button
+                          type="button"
+                          disabled={editorSaving}
+                          onClick={async () => {
+                            try {
+                              const newVisitId = await onCreateVisitFromEditor(visitSearch);
+                              setSelectedVisitId(newVisitId);
+                              setShowVisitSuggestions(false);
+                            } catch (error) {
+                              console.error("Could not create visit", error);
+                            }
+                          }}
+                        >
+                          Create new visit: "{visitSearch.trim()}"
+                        </button>
+                      )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedVisitId("");
+                    setVisitSearch("");
+                    setShowVisitSuggestions(false);
+                  }}
+                >
+                  Clear visit
+                </button>
+              </div>
+
               <p>
                 Coordinates:{" "}
                 {selectedMemory.location.coordinates.latitude.toFixed(5)},{" "}
                 {selectedMemory.location.coordinates.longitude.toFixed(5)}
               </p>
-
-              <button
-                onClick={handleSave}
-                disabled={editorSaving || !memoryTitle.trim() || !capturedAt}
-              >
-                {editorSaving ? "Saving…" : "Save changes"}
-              </button>
 
               <hr />
 
@@ -570,6 +788,14 @@ function MemoryMapMobile({
 
                       <button
                         type="button"
+                        onClick={() => setSelectedCoverPhotoId(photo.id)}
+                        disabled={editorSaving}
+                      >
+                        {selectedCoverPhotoId === photo.id ? "Hero photo" : "Set as cover"}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => {
                           if (window.confirm("Delete this photo?")) {
                             void onDeletePhoto(photo.id);
@@ -594,6 +820,13 @@ function MemoryMapMobile({
                   disabled={editorSaving}
                 />
               </label>
+
+{/*               <button
+                onClick={handleSave}
+                disabled={editorSaving || !memoryTitle.trim() || !capturedAt}
+              >
+                {editorSaving ? "Saving…" : "Save changes"}
+              </button> */}
 
               <hr />
 
@@ -655,6 +888,13 @@ function MemoryMapMobile({
                 disabled={editorSaving || !newNote.trim()}
               >
                 Add note
+              </button>
+
+              <button
+                onClick={handleSave}
+                disabled={editorSaving || !memoryTitle.trim() || !capturedAt}
+              >
+                {editorSaving ? "Saving…" : "Save changes"}
               </button>
             </>
           )}

@@ -58,6 +58,7 @@ export type UpdateMemoryInput = Partial<
     | "visitId"
     | "infoMapPlace"
     | "weather"
+    | "coverPhotoId"
   >
 >;
 

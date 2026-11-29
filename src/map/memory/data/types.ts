@@ -66,6 +66,8 @@ export interface Memory {
   weather?: HistoricalWeather | null;
   createdAt: string;
   updatedAt: string;
+  /** ID of the photo selected as the memory's hero image. */
+  coverPhotoId?: string | null;
   /** Incremented when this record is changed locally. */
   revision: number;
   /** Soft deletion timestamp; null means the memory is active. */

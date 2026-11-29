@@ -312,3 +312,33 @@ color: #d1d5db;
   color: #8b5cf6;
   font-weight: 700;
 }
+
+.menu-content {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.memory-mobile-visit-select-button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.memory-mobile-visit-select-button:hover {
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.memory-mobile-visit-select-button.active {
+  background: rgba(139, 92, 246, 0.2);
+  color: #7c3aed;
+}
