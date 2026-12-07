@@ -31,9 +31,19 @@ import PlaceDetailsPopup from "../map/info/data/components/PlaceDetailsPopup";
 
 interface InfoMapShellProps {
   onOpenMemoryMap: () => void;
+  isConnected: boolean;
+  email: string | undefined;
+  onConnectAccount: () => void;
+  onDisconnectAccount: () => void;
 }
 
-function InfoMapShell({ onOpenMemoryMap }: InfoMapShellProps) {
+function InfoMapShell({
+  onOpenMemoryMap,
+  isConnected,
+  email,
+  onConnectAccount,
+  onDisconnectAccount,
+}: InfoMapShellProps) {
 
   const places = usePlacesStore((s) => s.places);
   const selectedItemId = useInfoMapUI((s) => s.selectedItemId);
@@ -63,29 +73,29 @@ function InfoMapShell({ onOpenMemoryMap }: InfoMapShellProps) {
   // ⭐ DERIVE selectedPlace FROM places + selectedItemId
   const selectedPlace =
     places.find((f) => f.properties?.id === selectedItemId) || null;
-   
-    console.log(
-  "💻 SELECTED PLACE",
-  selectedPlace?.properties?.name
-);
 
-console.log("DESKTOP RENDER", selectedPlace?.properties?.name);
+  console.log(
+    "💻 SELECTED PLACE",
+    selectedPlace?.properties?.name
+  );
+
+  console.log("DESKTOP RENDER", selectedPlace?.properties?.name);
 
   function selectPlace(feature: any | null) {
     console.log(
-  "MARKER COORDS",
-  feature.geometry?.coordinates
-);
+      "MARKER COORDS",
+      feature.geometry?.coordinates
+    );
     const id = feature?.properties?.id ?? null;
     setSelectedItem(id);
   }
 
   const [mapReady, setMapReady] = useState(false);
 
-const handleMapReady = useCallback((map: mapboxgl.Map) => {
-  console.log("🗺️ Map is ready");
-  setMapReady(true);
-}, []);
+  const handleMapReady = useCallback((map: mapboxgl.Map) => {
+    console.log("🗺️ Map is ready");
+    setMapReady(true);
+  }, []);
 
   // -------------------------------------------------------
   // WINDOW RESIZE
@@ -111,13 +121,13 @@ const handleMapReady = useCallback((map: mapboxgl.Map) => {
   // -------------------------------------------------------
   // MAP INITIALIZATION
   // -------------------------------------------------------
-useBaseMapInitialize(
-  mapContainer,
-  mapRef,
-  styleManagerRef,
-  style,
-  handleMapReady
-);
+  useBaseMapInitialize(
+    mapContainer,
+    mapRef,
+    styleManagerRef,
+    style,
+    handleMapReady
+  );
   useBaseMapStyle(mapRef, styleManagerRef, style);
 
   const [locationReady, setLocationReady] = useState(false);
@@ -134,7 +144,7 @@ useBaseMapInitialize(
   const { flyTo } = useBaseMapCamera(mapRef);
   useBaseMapEvents(mapRef);
 
-   const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
+  const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
 
   // -------------------------------------------------------
   // FLY TO SELECTED PLACE
@@ -154,7 +164,7 @@ useBaseMapInitialize(
   // -------------------------------------------------------
   // MOBILE AUTO-LOCATE
   // -------------------------------------------------------
-  
+
   // -------------------------------------------------------
   // INITIAL LOCATION — RUN AFTER MAP IS READY
   // -------------------------------------------------------
@@ -340,46 +350,46 @@ useBaseMapInitialize(
     loadPlacesForItem(mapRef.current);
   }, [mapReady, locationReady, activeCategories]);
 
-useEffect(() => {
-  if (!selectedPlace || !mapRef.current) return;
+  useEffect(() => {
+    if (!selectedPlace || !mapRef.current) return;
 
-  if (selectedPlace.geometry.type !== "Point") return;
-
-  const [lng, lat] = selectedPlace.geometry.coordinates;
-  const position = mapRef.current.project([lng, lat]);
-
-  setPopupPos({
-    x: position.x,
-    y: position.y,
-  });
-}, [selectedPlace]);
-
-useEffect(() => {
-  const map = mapRef.current;
-  if (!map || !selectedPlace) return;
-
-  const updatePopupPosition = () => {
     if (selectedPlace.geometry.type !== "Point") return;
 
     const [lng, lat] = selectedPlace.geometry.coordinates;
-    const position = map.project([lng, lat]);
+    const position = mapRef.current.project([lng, lat]);
 
     setPopupPos({
       x: position.x,
       y: position.y,
     });
-  };
+  }, [selectedPlace]);
 
-  updatePopupPosition();
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedPlace) return;
 
-  map.on("move", updatePopupPosition);
-  map.on("resize", updatePopupPosition);
+    const updatePopupPosition = () => {
+      if (selectedPlace.geometry.type !== "Point") return;
 
-  return () => {
-    map.off("move", updatePopupPosition);
-    map.off("resize", updatePopupPosition);
-  };
-}, [selectedPlace]);
+      const [lng, lat] = selectedPlace.geometry.coordinates;
+      const position = map.project([lng, lat]);
+
+      setPopupPos({
+        x: position.x,
+        y: position.y,
+      });
+    };
+
+    updatePopupPosition();
+
+    map.on("move", updatePopupPosition);
+    map.on("resize", updatePopupPosition);
+
+    return () => {
+      map.off("move", updatePopupPosition);
+      map.off("resize", updatePopupPosition);
+    };
+  }, [selectedPlace]);
 
   return (
     <div className="flex flex-col w-full h-screen">
@@ -388,31 +398,35 @@ useEffect(() => {
 
       <div className="map-ui"></div>
 
-{!isMobile && (
-  <>
-    <div className="desktop-ui">
-      <InfoMapControls
-        flyTo={flyTo}
-        mapRef={mapRef}
-        style={style}
-        setStyle={setStyle}
-        query={query}
-        setQuery={setQuery}
-        handleSearch={handleSearch}
-        places={places}
-        selectedPlace={selectedPlace}
-        selectPlace={selectPlace}
-        onOpenMemoryMap={onOpenMemoryMap}
-      />
-    </div>
+      {!isMobile && (
+        <>
+          <div className="desktop-ui">
+            <InfoMapControls
+              flyTo={flyTo}
+              mapRef={mapRef}
+              style={style}
+              setStyle={setStyle}
+              query={query}
+              setQuery={setQuery}
+              handleSearch={handleSearch}
+              places={places}
+              selectedPlace={selectedPlace}
+              selectPlace={selectPlace}
+              onOpenMemoryMap={onOpenMemoryMap}
+              isConnected={isConnected}
+              email={email}
+              onConnectAccount={onConnectAccount}
+              onDisconnectAccount={onDisconnectAccount}
+            />
+          </div>
 
-    <PlaceDetailsPopup
-      selectedPlace={selectedPlace}
-      popupPos={popupPos}
-      onClose={() => setSelectedItem(null)}
-    />
-  </>
-)}
+          <PlaceDetailsPopup
+            selectedPlace={selectedPlace}
+            popupPos={popupPos}
+            onClose={() => setSelectedItem(null)}
+          />
+        </>
+      )}
 
       {isMobile && (
         <div className="mobile-ui">
@@ -428,6 +442,10 @@ useEffect(() => {
             selectPlace={selectPlace}
             setSelectedItem={setSelectedItem}
             onOpenMemoryMap={onOpenMemoryMap}
+            isConnected={isConnected}
+            email={email}
+            onConnectAccount={onConnectAccount}
+            onDisconnectAccount={onDisconnectAccount}
           />
         </div>
       )}

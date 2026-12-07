@@ -23,6 +23,7 @@ import {
   saveNote,
   savePhoto,
   saveVisit,
+  setMemoryDeletedState,
 } from "./memoryDatabase";
 
 const now = () => new Date().toISOString();
@@ -146,7 +147,7 @@ export async function updateMemory(
  * Soft deletion preserves the record for recovery and synchronization.
  * It does not physically remove the memory or its photos.
  */
-export async function deleteMemory(id: string): Promise<Memory> {
+/* export async function deleteMemory(id: string): Promise<Memory> {
   const existing = await getMemoryById(id);
 
   if (!existing) {
@@ -180,6 +181,22 @@ export async function restoreMemory(id: string): Promise<Memory> {
 
   await saveMemory(restored);
   return restored;
+} */
+
+  /**
+ * Soft-deletes a memory and its active notes and photos.
+ * Original photo assets are preserved for recovery.
+ */
+export async function deleteMemory(id: string): Promise<Memory> {
+  return setMemoryDeletedState(id, true);
+}
+
+/**
+ * Restores a soft-deleted memory and the notes and photos
+ * that were deleted with it.
+ */
+export async function restoreMemory(id: string): Promise<Memory> {
+  return setMemoryDeletedState(id, false);
 }
 
 // --------------------------------------------------

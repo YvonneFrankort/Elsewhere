@@ -23,6 +23,10 @@ interface InfoMapMobileProps {
   selectPlace: (place: Feature) => void;
   setSelectedItem: (id: string | null) => void;
   onOpenMemoryMap: () => void;
+  isConnected: boolean;
+  email: string | undefined;
+  onConnectAccount: () => void;
+  onDisconnectAccount: () => void;
 }
 
 function InfoMapMobile({
@@ -35,6 +39,10 @@ function InfoMapMobile({
   selectedPlace,
   setSelectedItem,
   onOpenMemoryMap,
+  isConnected,
+  email,
+  onConnectAccount,
+  onDisconnectAccount,
 }: InfoMapMobileProps) {
 
   const [open, setOpen] = useState(false);
@@ -151,15 +159,15 @@ function InfoMapMobile({
     toggleCategory(item.id);   // ⭐ multi-category toggle
   }
 
-/*   function getImageUrl(url: string) {
-    if (url.includes("commons.wikimedia.org/wiki/File:")) {
-      const filename = url.split("File:").pop();
-
-      return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename ?? "")}`;
-    }
-
-    return url;
-  } */
+  /*   function getImageUrl(url: string) {
+      if (url.includes("commons.wikimedia.org/wiki/File:")) {
+        const filename = url.split("File:").pop();
+  
+        return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename ?? "")}`;
+      }
+  
+      return url;
+    } */
 
   return (
     <div className="mobile-layer">
@@ -199,24 +207,24 @@ function InfoMapMobile({
             <div className="menu-content">
 
               {/* Map switching */}
-<div className="menu-section">
-  <h4>Switch Map</h4>
+              <div className="menu-section">
+                <h4>Switch Map</h4>
 
-  <div className="layout-options">
-    <button className="active">
-      Info Map
-    </button>
+                <div className="layout-options">
+                  <button className="active">
+                    Info Map
+                  </button>
 
-    <button
-      onClick={() => {
-        setOpen(false);
-        onOpenMemoryMap();
-      }}
-    >
-      Memory Map
-    </button>
-  </div>
-</div>
+                  <button
+                    onClick={() => {
+                      setOpen(false);
+                      onOpenMemoryMap();
+                    }}
+                  >
+                    Memory Map
+                  </button>
+                </div>
+              </div>
 
               {/* ⭐ Layout */}
               <div className="menu-section">
@@ -342,8 +350,55 @@ function InfoMapMobile({
 
               <div className="menu-section">
                 <h4>Settings</h4>
-                <div className="placeholder">Coming soon</div>
+
+                <div className="account-card">
+                  <h5>Account</h5>
+
+                  {isConnected ? (
+                    <>
+                      <div className="account-status connected">
+                        Connected
+                      </div>
+
+                      <p className="account-email">
+                        {email}
+                      </p>
+
+                      <button
+                        className="account-button account-button-danger"
+                        onClick={() => {
+                          setOpen(false);
+                          onDisconnectAccount();
+                        }}
+                      >
+                        Disconnect Account
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="account-status local">
+                        Offline Mode
+                      </div>
+
+                      <p className="account-description">
+                        Connect an account to enable future
+                        synchronisation and backups.
+                      </p>
+
+                      <button
+                        className="account-button"
+                        onClick={() => {
+                          setOpen(false);
+                          onConnectAccount();
+                        }}
+                      >
+                        Connect Account
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
+
             </div>
 
             <div className="menu-footer">
@@ -353,7 +408,7 @@ function InfoMapMobile({
           </div>
         </div>
       )}
-{/* 
+      {/* 
 {selectedPlace && (
   <div className="info-popup" style={{ left: popupPos.x, top: popupPos.y }}>
     <button
@@ -445,13 +500,13 @@ function InfoMapMobile({
     )}
   </div>
 )} */}
-<PlaceDetailsPopup
-  selectedPlace={selectedPlace}
-  popupPos={popupPos}
-  onClose={() => setSelectedItem(null)}
-/>
-</div>
-);
+      <PlaceDetailsPopup
+        selectedPlace={selectedPlace}
+        popupPos={popupPos}
+        onClose={() => setSelectedItem(null)}
+      />
+    </div>
+  );
 }
 
 export default InfoMapMobile;

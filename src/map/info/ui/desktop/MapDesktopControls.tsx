@@ -19,7 +19,11 @@ interface Props {
   selectedPlace: Feature | null;
   selectPlace: (place: Feature) => void;
   onOpenMemoryMap: () => void;
-  
+  isConnected: boolean;
+  email: string | undefined;
+  onConnectAccount: () => void;
+  onDisconnectAccount: () => void;
+
 }
 
 /* -----------------------------
@@ -65,10 +69,15 @@ function InfoMapControls({
   mapRef,
   handleSearch,
   onOpenMemoryMap,
+  isConnected,
+  email,
+  onConnectAccount,
+  onDisconnectAccount,
 }: Props) {
 
   const [layout, setLayout] = useState("info");
   const [showCategories, setShowCategories] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
@@ -78,7 +87,7 @@ function InfoMapControls({
   const activeCategories = useCategoryState((s) => s.activeCategories);
   const toggleCategoryState = useCategoryState((s) => s.toggleCategory);
 
-const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
+  const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
 
   function toggleCategory(cat: PlaceCategory) {
     setOpenCategoryId(prev => (prev === cat.id ? null : cat.id));
@@ -103,27 +112,73 @@ const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
   return (
     <div className="map-ui-section">
       <div className="map-topbar">
+        {showSettings && (
+          <div className="settings-panel">
+
+            <div className="account-card">
+              <h5>Account</h5>
+
+              {isConnected ? (
+                <>
+                  <div className="account-status connected">
+                    Connected
+                  </div>
+
+                  <p className="account-email">
+                    {email}
+                  </p>
+
+                  <button
+                    className="account-button account-button-danger"
+                    onClick={onDisconnectAccount}
+                  >
+                    Disconnect Account
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="account-status local">
+                    Local Access Only
+                  </div>
+
+                  <p className="account-description">
+                    Connect an account to enable future
+                    synchronisation and backups.
+                  </p>
+
+                  <button
+                    className="account-button"
+                    onClick={onConnectAccount}
+                  >
+                    Connect Account
+                  </button>
+                </>
+              )}
+            </div>
+
+          </div>
+        )}
         <div className="topbar-left">
 
-<Segmented
-  value={layout}
-  onChange={(value) => {
-    setLayout(value);
+          <Segmented
+            value={layout}
+            onChange={(value) => {
+              setLayout(value);
 
-    if (value === "memory") {
-      onOpenMemoryMap();
-    }
+              if (value === "memory") {
+                onOpenMemoryMap();
+              }
 
-    if (value === "info") {
-      // Already on Explorer Map
-    }
-  }}
-  options={[
-    { label: "Info Map", value: "info" },
-    { label: "Memory Map", value: "memory" },
-    { label: "Planner", value: "planner" }
-  ]}
-/>
+              if (value === "info") {
+                // Already on Explorer Map
+              }
+            }}
+            options={[
+              { label: "Info Map", value: "info" },
+              { label: "Memory Map", value: "memory" },
+              { label: "Planner", value: "planner" }
+            ]}
+          />
 
           <Segmented
             value={style}
@@ -137,6 +192,13 @@ const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
 
           <button className="places-btn" onClick={() => setShowCategories(v => !v)}>
             Categories
+          </button>
+
+          <button
+            className="settings-button"
+            onClick={() => setShowSettings(v => !v)}
+          >
+            ⚙ Settings
           </button>
 
         </div>
@@ -153,7 +215,8 @@ const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
           </div>
         </div>
 
-        <div className="topbar-right" />
+        <div className="topbar-right">
+        </div>
       </div>
 
       {showCategories && (
@@ -249,7 +312,7 @@ const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
       <div className="desktop-zoom">
         <button onClick={() => mapRef.current?.zoomIn()}>＋</button>
         <button onClick={() => mapRef.current?.zoomOut()}>−</button>
-      </div>     
+      </div>
     </div>
   );
 }

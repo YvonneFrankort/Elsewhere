@@ -48,6 +48,7 @@ interface MemoryEditorProps {
   onUpdatePhoto: (photoId: string, caption: string) => Promise<void>;
   onDeletePhoto: (photoId: string) => Promise<void>;
   onCloseEditor: () => void;
+  onDeleteMemory: () => Promise<void>;
 }
 
 interface MemoryMapDesktopProps extends MemoryEditorProps {
@@ -136,6 +137,7 @@ function MemoryMapDesktop({
   selectedVisitId: activeSelectedVisitId,
   onCreateMemory,
   onSaveMemory,
+  onDeleteMemory,
   onAddNote,
   onUpdateNote,
   onAddPhotos,
@@ -830,6 +832,18 @@ function MemoryMapDesktop({
               >
                 {editorSaving ? "Saving…" : "Save changes"}
               </button>
+
+              <button
+  type="button"
+  onClick={() => {
+    if (window.confirm("Delete this memory? You can restore it later.")) {
+      void onDeleteMemory();
+    }
+  }}
+  disabled={editorSaving}
+>
+  Delete Memory
+</button>
             </>
           )}
 

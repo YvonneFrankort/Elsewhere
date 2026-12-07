@@ -1,0 +1,158 @@
+.auth-shell {
+  min-height: 100vh;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+
+  background: #0f1220;
+  color: white;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 560px;
+
+  padding: 40px;
+
+  border-radius: 20px;
+
+  background: rgba(255, 255, 255, 0.04);
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.auth-title {
+  margin: 0;
+
+  font-size: 4rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 20px;
+  line-height: 1;
+}
+
+.auth-tagline {
+  margin-top: 20px;
+
+  text-align: center;
+
+  color: rgba(255, 255, 255, 0.7);
+
+  font-size: 1.1rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 30px;
+}
+
+.auth-icons {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+
+  margin-bottom: 28px;
+
+  font-size: 0.95rem;
+
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 40px;
+}
+
+.auth-heading {
+  margin-bottom: 24px;
+
+  text-align: center;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  margin-bottom: 18px;
+}
+
+.auth-field input {
+  padding: 14px 16px;
+
+  border-radius: 10px;
+
+  border: 1px solid rgba(255,255,255,0.12);
+
+  background: rgba(255,255,255,0.05);
+
+  color: white;
+
+  font-size: 16px;
+}
+
+.auth-primary-button {
+  width: 100%;
+
+  margin-top: 8px;
+
+  padding: 14px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: #8b5cf6;
+
+  color: white;
+
+  font-size: 16px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.auth-primary-button:hover {
+  background: #7c4df0;
+}
+
+.auth-footer {
+  margin-top: 24px;
+
+  text-align: center;
+}
+
+.auth-text-button {
+  border: none;
+
+  background: none;
+
+  color: #a78bfa;
+
+  cursor: pointer;
+}
+
+.auth-cancel-button {
+  width: 100%;
+
+  margin-top: 12px;
+
+  padding: 12px;
+
+  border-radius: 10px;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+
+  background: rgba(255, 255, 255, 0.04);
+
+  color: rgba(255, 255, 255, 0.85);
+
+  font-size: 15px;
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition: all 0.15s ease;
+}
+
+.auth-cancel-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}

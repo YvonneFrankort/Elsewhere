@@ -95,6 +95,7 @@
 }
 
 .topbar-right {
+  position: relative;
   flex: 0 0 auto;
   height: 100%;
 }
@@ -501,6 +502,33 @@
 
 .place-item:hover {
   background: var(--surface-hover);
+}
+
+.settings-button {
+  padding: 8px 12px;
+
+  border-radius: 10px;
+
+  border: 1px solid var(--border);
+
+  background: var(--bg);
+
+  color: white;
+
+  cursor: pointer;
+}
+
+.settings-panel {
+  position: absolute;
+  top: 70px;
+  left: 16px;
+  width: 320px;
+  z-index: 10000;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
 }
 
 

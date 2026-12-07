@@ -48,6 +48,7 @@ interface MemoryEditorProps {
   onUpdatePhoto: (photoId: string, caption: string) => Promise<void>;
   onDeletePhoto: (photoId: string) => Promise<void>;
   onCloseEditor: () => void;
+  onDeleteMemory: () => Promise<void>;
 }
 
 interface MemoryMapMobileProps extends MemoryEditorProps {
@@ -134,6 +135,7 @@ function MemoryMapMobile({
   setEditingVisitId,
   editingVisitTitle,
   setEditingVisitTitle,
+  onDeleteMemory
 }: MemoryMapMobileProps) {
   const [open, setOpen] = useState(false);
   const [newMemoryTitle, setNewMemoryTitle] = useState("");
@@ -821,7 +823,7 @@ function MemoryMapMobile({
                 />
               </label>
 
-{/*               <button
+              {/*               <button
                 onClick={handleSave}
                 disabled={editorSaving || !memoryTitle.trim() || !capturedAt}
               >
@@ -895,6 +897,18 @@ function MemoryMapMobile({
                 disabled={editorSaving || !memoryTitle.trim() || !capturedAt}
               >
                 {editorSaving ? "Saving…" : "Save changes"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Delete this memory? You can restore it later.")) {
+                    void onDeleteMemory();
+                  }
+                }}
+                disabled={editorSaving}
+              >
+                Delete Memory
               </button>
             </>
           )}

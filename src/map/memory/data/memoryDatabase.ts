@@ -340,6 +340,170 @@ export async function getLocalPhotoAsset(
   ) as Promise<LocalPhotoAsset | undefined>;
 }
 
+
+export async function setMemoryDeletedState(
+  memoryId: string,
+  shouldDelete: boolean
+): Promise<Memory> {
+  const db = await openMemoryDatabase();
+
+  const transaction = db.transaction(
+    [
+      STORES.memories,
+      STORES.notes,
+      STORES.photos,
+      STORES.syncQueue,
+      STORES.syncMetadata,
+    ],
+    "readwrite"
+  );
+
+  const done = transactionDone(transaction);
+
+  let operationError: Error | null = null;
+  let updatedMemory: Memory | undefined;
+
+  let memoryRecord: Memory | undefined;
+  let notesRecords: MemoryNote[] = [];
+  let photosRecords: MemoryPhoto[] = [];
+
+  let readyCount = 0;
+
+  const queueRecord = (
+    entityType: SyncQueueItem["entityType"],
+    entityId: string
+  ) => {
+    transaction
+      .objectStore(STORES.syncQueue)
+      .put(createQueueItem(entityType, entityId));
+
+    transaction
+      .objectStore(STORES.syncMetadata)
+      .put(
+        createSyncMetadata(entityType, entityId),
+        `${entityType}:${entityId}`
+      );
+  };
+
+  const applyChanges = () => {
+    readyCount += 1;
+
+    if (readyCount !== 3) return;
+
+    if (!memoryRecord) {
+      operationError = new Error(
+        `Memory "${memoryId}" was not found.`
+      );
+      transaction.abort();
+      return;
+    }
+
+    if (shouldDelete && memoryRecord.deletedAt !== null) {
+      operationError = new Error("This memory is already deleted.");
+      transaction.abort();
+      return;
+    }
+
+    if (!shouldDelete && memoryRecord.deletedAt === null) {
+      operationError = new Error("This memory is not deleted.");
+      transaction.abort();
+      return;
+    }
+
+    const timestamp = new Date().toISOString();
+    const previousDeletedAt = memoryRecord.deletedAt;
+
+    updatedMemory = {
+      ...memoryRecord,
+      deletedAt: shouldDelete ? timestamp : null,
+      updatedAt: timestamp,
+      revision: memoryRecord.revision + 1,
+    };
+
+    transaction
+      .objectStore(STORES.memories)
+      .put(updatedMemory);
+
+    queueRecord("memory", memoryId);
+
+    notesRecords.forEach((note) => {
+      const shouldUpdate = shouldDelete
+        ? note.deletedAt === null
+        : note.deletedAt === previousDeletedAt;
+
+      if (!shouldUpdate) return;
+
+      const updatedNote: MemoryNote = {
+        ...note,
+        deletedAt: shouldDelete ? timestamp : null,
+        updatedAt: timestamp,
+      };
+
+      transaction.objectStore(STORES.notes).put(updatedNote);
+      queueRecord("note", note.id);
+    });
+
+    photosRecords.forEach((photo) => {
+      const shouldUpdate = shouldDelete
+        ? photo.deletedAt === null
+        : photo.deletedAt === previousDeletedAt;
+
+      if (!shouldUpdate) return;
+
+      const updatedPhoto: MemoryPhoto = {
+        ...photo,
+        deletedAt: shouldDelete ? timestamp : null,
+      };
+
+      transaction.objectStore(STORES.photos).put(updatedPhoto);
+      queueRecord("photo", photo.id);
+    });
+  };
+
+  const memoryRequest = transaction
+    .objectStore(STORES.memories)
+    .get(memoryId);
+
+  const notesRequest = transaction
+    .objectStore(STORES.notes)
+    .index("by-memory")
+    .getAll(memoryId);
+
+  const photosRequest = transaction
+    .objectStore(STORES.photos)
+    .index("by-memory")
+    .getAll(memoryId);
+
+  memoryRequest.onsuccess = () => {
+    memoryRecord = memoryRequest.result;
+    applyChanges();
+  };
+
+  notesRequest.onsuccess = () => {
+    notesRecords = notesRequest.result;
+    applyChanges();
+  };
+
+  photosRequest.onsuccess = () => {
+    photosRecords = photosRequest.result;
+    applyChanges();
+  };
+
+  try {
+    await done;
+  } catch (error) {
+    if (operationError) throw operationError;
+    throw error;
+  }
+
+  if (!updatedMemory) {
+    throw new Error("Could not update memory deletion state.");
+  }
+
+  return updatedMemory;
+}
+
+
 /** Returns work waiting for cloud synchronization. */
 export async function getPendingSyncItems(): Promise<SyncQueueItem[]> {
   const db = await openMemoryDatabase();
@@ -364,4 +528,173 @@ export async function getSyncMetadata(
       .objectStore(STORES.syncMetadata)
       .get(`${entityType}:${entityId}`)
   ) as Promise<LocalSyncMetadata | undefined>;
+}
+
+// store supabase account ID connected with the device
+export interface LocalAccountMetadata {
+  accountId: string;
+  claimedExistingData: boolean;
+  lastVerifiedAt: string | null;
+}
+
+const LOCAL_ACCOUNT_KEY = "local-account";
+
+/** Reads the account associated with this device's local database. */
+export async function getLocalAccountMetadata(): Promise<
+  LocalAccountMetadata | undefined
+> {
+  const db = await openMemoryDatabase();
+  const transaction = db.transaction(STORES.appMeta, "readonly");
+
+  const result = await requestResult(
+    transaction.objectStore(STORES.appMeta).get(LOCAL_ACCOUNT_KEY)
+  );
+
+  return result
+    ? (result as LocalAccountMetadata & { key: string })
+    : undefined;
+}
+
+/** Saves the account associated with this device's local database. */
+export async function saveLocalAccountMetadata(
+  metadata: LocalAccountMetadata
+): Promise<void> {
+  const db = await openMemoryDatabase();
+  const transaction = db.transaction(STORES.appMeta, "readwrite");
+  const done = transactionDone(transaction);
+
+  transaction.objectStore(STORES.appMeta).put({
+    key: LOCAL_ACCOUNT_KEY,
+    ...metadata,
+  });
+
+  await done;
+}
+
+/**
+ * Associates existing local data with the signed-in account.
+ * Refuses to claim data already associated with another account.
+ */
+export async function claimLocalDataForAccount(
+  accountId: string,
+  verifiedAt: string
+): Promise<void> {
+  const db = await openMemoryDatabase();
+
+  const transaction = db.transaction(
+    [STORES.memories, STORES.visits, STORES.appMeta],
+    "readwrite"
+  );
+
+  const done = transactionDone(transaction);
+
+  let operationError: Error | null = null;
+
+  const memoriesStore = transaction.objectStore(STORES.memories);
+  const visitsStore = transaction.objectStore(STORES.visits);
+  const metaStore = transaction.objectStore(STORES.appMeta);
+
+  const memoriesRequest = memoriesStore.getAll();
+  const visitsRequest = visitsStore.getAll();
+  const accountRequest = metaStore.get(LOCAL_ACCOUNT_KEY);
+
+  let readyCount = 0;
+  let memories: Memory[] = [];
+  let visits: Visit[] = [];
+  let existingAccount: (LocalAccountMetadata & { key: string }) | undefined;
+
+  const applyClaim = () => {
+    readyCount += 1;
+
+    if (readyCount !== 3) return;
+
+    if (
+      existingAccount &&
+      existingAccount.accountId !== accountId
+    ) {
+      operationError = new Error(
+        "This device's local data belongs to another account."
+      );
+      transaction.abort();
+      return;
+    }
+
+    if (
+      existingAccount?.claimedExistingData
+    ) {
+      metaStore.put({
+        ...existingAccount,
+        key: LOCAL_ACCOUNT_KEY,
+        lastVerifiedAt: verifiedAt,
+      });
+      return;
+    }
+
+    const hasForeignMemory = memories.some(
+      (memory) =>
+        memory.ownerId !== null &&
+        memory.ownerId !== accountId
+    );
+
+    const hasForeignVisit = visits.some(
+      (visit) =>
+        visit.ownerId !== null &&
+        visit.ownerId !== accountId
+    );
+
+    if (hasForeignMemory || hasForeignVisit) {
+      operationError = new Error(
+        "Some local records belong to another account."
+      );
+      transaction.abort();
+      return;
+    }
+
+    memories.forEach((memory) => {
+      if (memory.ownerId === null) {
+        memoriesStore.put({
+          ...memory,
+          ownerId: accountId,
+        });
+      }
+    });
+
+    visits.forEach((visit) => {
+      if (visit.ownerId === null) {
+        visitsStore.put({
+          ...visit,
+          ownerId: accountId,
+        });
+      }
+    });
+
+    metaStore.put({
+      key: LOCAL_ACCOUNT_KEY,
+      accountId,
+      claimedExistingData: true,
+      lastVerifiedAt: verifiedAt,
+    });
+  };
+
+  memoriesRequest.onsuccess = () => {
+    memories = memoriesRequest.result;
+    applyClaim();
+  };
+
+  visitsRequest.onsuccess = () => {
+    visits = visitsRequest.result;
+    applyClaim();
+  };
+
+  accountRequest.onsuccess = () => {
+    existingAccount = accountRequest.result;
+    applyClaim();
+  };
+
+  try {
+    await done;
+  } catch (error) {
+    if (operationError) throw operationError;
+    throw error;
+  }
 }

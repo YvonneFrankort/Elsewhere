@@ -39,6 +39,7 @@ import {
   createVisit,
   updateVisit,
   deleteVisit,
+  deleteMemory
 } from "../map/memory/data/memoryService";
 
 import {
@@ -56,6 +57,8 @@ import { MAPBOX_TOKEN } from "../lib/mapbox";
 
 import { loadHistoricalWeather } from "../map/info/data/loaders/openmeteo";
 
+import { useAuth } from "../auth/AuthProvider";
+
 interface MemoryPhotoView {
   photo: MemoryPhoto;
   imageUrl: string | null;
@@ -66,6 +69,7 @@ interface MemoryMapShellProps {
 }
 
 function MemoryMapShell({ onBack }: MemoryMapShellProps) {
+  const { localAccount } = useAuth();
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const styleManagerRef = useRef<StyleManager | null>(null);
@@ -368,14 +372,21 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
     if (!title) return;
 
     try {
-      await createVisit({ title });
+      if (!localAccount) {
+        throw new Error("No local account is associated with this device.");
+      }
+
+      await createVisit({
+        title,
+        ownerId: localAccount.accountId,
+      });
       setNewVisitTitle("");
       await refreshVisits();
     } catch (error) {
       console.error("Could not create visit", error);
       setEditorError("Could not create the visit.");
     }
-  }, [newVisitTitle, refreshVisits]);
+  }, [newVisitTitle, refreshVisits, localAccount?.accountId]);
 
   const handleCreateVisitFromEditor = useCallback(
     async (title: string): Promise<string> => {
@@ -385,8 +396,15 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
         throw new Error("Please enter a visit name.");
       }
 
-      try {
-        const createdVisit = await createVisit({ title: trimmedTitle });
+try {
+  if (!localAccount) {
+    throw new Error("No local account is associated with this device.");
+  }
+
+  const createdVisit = await createVisit({
+    title: trimmedTitle,
+    ownerId: localAccount.accountId,
+  });
         await refreshVisits();
         return createdVisit.id;
       } catch (error) {
@@ -395,7 +413,7 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
         throw error;
       }
     },
-    [refreshVisits]
+   [refreshVisits, localAccount?.accountId]
   );
 
   const handleRenameVisit = useCallback(async () => {
@@ -797,67 +815,71 @@ function MemoryMapShell({ onBack }: MemoryMapShellProps) {
   }, []);
 
   // CREATE A MEMORY ONLY AFTER THE LOCATION HAS BEEN CONFIRMED.
-const handleCreateMemory = useCallback(
-  async (title: string) => {
-    const map = mapRef.current;
+  const handleCreateMemory = useCallback(
+    async (title: string) => {
+      const map = mapRef.current;
 
-    if (!map) {
-      setEditorError("The map is not ready.");
-      return;
-    }
+      if (!map) {
+        setEditorError("The map is not ready.");
+        return;
+      }
 
-    if (!title.trim()) {
-      setEditorError("Please enter a memory title.");
-      return;
-    }
+      if (!title.trim()) {
+        setEditorError("Please enter a memory title.");
+        return;
+      }
 
-    const center = map.getCenter();
-    const capturedAt = new Date().toISOString();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const center = map.getCenter();
+      const capturedAt = new Date().toISOString();
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    setEditorSaving(true);
-    setEditorError(null);
+      setEditorSaving(true);
+      setEditorError(null);
 
-    try {
-      const weather = await loadHistoricalWeather({
-        latitude: center.lat,
-        longitude: center.lng,
-        capturedAt,
-        timeZone,
-      });
+      try {
+        if (!localAccount) {
+          throw new Error("No local account is associated with this device.");
+        }
+        const weather = await loadHistoricalWeather({
+          latitude: center.lat,
+          longitude: center.lng,
+          capturedAt,
+          timeZone,
+        });
 
-      const memory = await createMemory({
-        title: title.trim(),
-        location: {
-          coordinates: {
-            longitude: center.lng,
-            latitude: center.lat,
+        const memory = await createMemory({
+          ownerId: localAccount?.accountId ?? null,
+          title: title.trim(),
+          location: {
+            coordinates: {
+              longitude: center.lng,
+              latitude: center.lat,
+            },
+            label: null,
           },
-          label: null,
-        },
-        capturedAt,
-        timeZone,
-        weather,
-      });
+          capturedAt,
+          timeZone,
+          weather,
+        });
 
-      setIsChoosingLocation(false);
-      setNewMemoryTitle("");
-      setPendingLocation(null);
+        setIsChoosingLocation(false);
+        setNewMemoryTitle("");
+        setPendingLocation(null);
 
-      await refreshMemories();
-      setSelectedMemory(memory);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Could not create memory.";
+        await refreshMemories();
+        setSelectedMemory(memory);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Could not create memory.";
 
-      setEditorError(message);
-      throw error;
-    } finally {
-      setEditorSaving(false);
-    }
-  },
-  [refreshMemories]
-);
+        setEditorError(message);
+        throw error;
+      } finally {
+        setEditorSaving(false);
+      }
+    },
+    [refreshMemories, localAccount?.accountId]
+  );
 
   // UPDATE THE SELECTED MEMORY.
   const handleSaveMemory = useCallback(
@@ -887,6 +909,32 @@ const handleCreateMemory = useCallback(
     },
     [selectedMemory, refreshMemories, refreshVisits]
   );
+
+  const handleDeleteMemory = useCallback(async () => {
+    if (!selectedMemory) return;
+
+    setEditorSaving(true);
+    setEditorError(null);
+
+    try {
+      await deleteMemory(selectedMemory.id);
+
+      setSelectedMemory(null);
+      setSelectedPopupMemory(null);
+      setSelectedMemoryId(null);
+      setSelectedVisitId(null);
+
+      await refreshMemories();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Could not delete memory.";
+
+      setEditorError(message);
+      throw error;
+    } finally {
+      setEditorSaving(false);
+    }
+  }, [selectedMemory, refreshMemories]);
 
   // ADD A NOTE WITHOUT REPLACING PREVIOUS NOTES.
   const handleAddNote = useCallback(
@@ -1092,6 +1140,7 @@ const handleCreateMemory = useCallback(
     onDeletePhoto: handleDeletePhoto,
     onSelectVisit: handleSelectVisit,
     selectedVisitId,
+    onDeleteMemory: handleDeleteMemory,
     onCloseEditor: () => {
       setSelectedMemory(null);
       setEditorError(null);
